@@ -1,0 +1,1742 @@
+/**
+ * VendeurFlow - Suivi d'Objectifs Vendeur
+ * © 2026 Julien Baralle — Tous droits réservés.
+ * Application web et mobile de suivi des objectifs individuels pour animateur commercial.
+ */
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import {
+  TrendingUp,
+  CreditCard,
+  FileText,
+  ShoppingCart,
+  CheckCircle2,
+  Ruler,
+  Wrench,
+  HardHat,
+  Plus,
+  Trash2,
+  ChevronLeft,
+  ChevronRight,
+  Target,
+  History,
+  LayoutDashboard,
+  ClipboardList,
+  Download,
+  Upload,
+  Save,
+  RotateCcw,
+  UserPlus,
+  Users,
+  MessageSquare,
+  Copy,
+  Check,
+  X,
+  AlertCircle,
+  Calendar
+} from 'lucide-react';
+
+// --- CONFIGURATION & DONNÉES INITIALES ---
+const STORAGE_KEY = 'vendeurflow_data_v4';
+
+const DEFAULT_GOALS = {
+  ca: 45000,
+  order: 35000,
+  quote_transformed: 12,
+  loyalty: 25,
+  quote: 25,
+  survey: 15,
+  pose_package: 10,
+  site_validated: 8
+};
+
+const BASE_INDICATORS = [
+  {
+    key: 'ca',
+    label: "Chiffre d'affaires",
+    short: 'CA',
+    unit: '€',
+    isCurrency: true,
+    iconName: 'TrendingUp',
+    bgClass: 'bg-[#EEF7E8]',
+    textClass: 'text-[#4B8A22]',
+    barClass: 'bg-[#66B032]',
+    group: 'result'
+  },
+  {
+    key: 'order',
+    label: 'Montant commandé',
+    short: 'Commandé',
+    unit: '€',
+    isCurrency: true,
+    iconName: 'ShoppingCart',
+    bgClass: 'bg-sky-50',
+    textClass: 'text-sky-700',
+    barClass: 'bg-sky-600',
+    group: 'result'
+  },
+  {
+    key: 'quote_transformed',
+    label: 'Devis transformés',
+    short: 'Transfo.',
+    unit: 'devis',
+    isCurrency: false,
+    iconName: 'CheckCircle2',
+    bgClass: 'bg-emerald-50',
+    textClass: 'text-emerald-700',
+    barClass: 'bg-emerald-600',
+    group: 'result'
+  },
+  {
+    key: 'loyalty',
+    label: 'Cartes fidélité',
+    short: 'Fidélité',
+    unit: 'cartes',
+    isCurrency: false,
+    iconName: 'CreditCard',
+    bgClass: 'bg-amber-50',
+    textClass: 'text-amber-700',
+    barClass: 'bg-amber-500',
+    group: 'activity'
+  },
+  {
+    key: 'quote',
+    label: 'Devis créés',
+    short: 'Devis',
+    unit: 'devis',
+    isCurrency: false,
+    iconName: 'FileText',
+    bgClass: 'bg-indigo-50',
+    textClass: 'text-indigo-700',
+    barClass: 'bg-indigo-500',
+    group: 'activity'
+  },
+  {
+    key: 'survey',
+    label: 'Relevés techniques',
+    short: 'Relevés',
+    unit: 'relevés',
+    isCurrency: false,
+    iconName: 'Ruler',
+    bgClass: 'bg-violet-50',
+    textClass: 'text-violet-700',
+    barClass: 'bg-violet-500',
+    group: 'activity'
+  },
+  {
+    key: 'pose_package',
+    label: 'Forfaits pose',
+    short: 'Pose',
+    unit: 'forfaits',
+    isCurrency: false,
+    iconName: 'Wrench',
+    bgClass: 'bg-orange-50',
+    textClass: 'text-orange-700',
+    barClass: 'bg-orange-500',
+    group: 'activity'
+  },
+  {
+    key: 'site_validated',
+    label: 'Chantiers validés',
+    short: 'Chantiers',
+    unit: 'chantiers',
+    isCurrency: false,
+    iconName: 'HardHat',
+    bgClass: 'bg-teal-50',
+    textClass: 'text-teal-700',
+    barClass: 'bg-teal-600',
+    group: 'activity'
+  }
+];
+
+const ICON_COMPONENTS = {
+  TrendingUp,
+  CreditCard,
+  FileText,
+  ShoppingCart,
+  CheckCircle2,
+  Ruler,
+  Wrench,
+  HardHat,
+  Target
+};
+
+const renderIndicatorIcon = (iconName, className = 'w-4 h-4') => {
+  const IconComp = ICON_COMPONENTS[iconName] || Target;
+  return <IconComp className={className} />;
+};
+
+const INITIAL_SELLERS = [
+  { id: 's1', name: 'Adeline', role: 'Conseillère de vente sanitaire', rayon: 'Sanitaire' },
+  { id: 's2', name: 'Gisèle', role: 'Conseillère de vente sanitaire', rayon: 'Sanitaire' },
+  { id: 's3', name: 'Tanja', role: 'Conseillère de vente sanitaire', rayon: 'Sanitaire' },
+  { id: 's4', name: 'Constant', role: 'Conseiller de vente sanitaire', rayon: 'Sanitaire' },
+  { id: 's5', name: 'Anne', role: 'Conseillère de vente sol', rayon: 'Sol' },
+  { id: 's6', name: 'Loïc', role: 'Conseiller de vente sol', rayon: 'Sol' },
+  { id: 's7', name: 'Clara', role: 'Conseillère de vente sol', rayon: 'Sol' },
+  { id: 's8', name: 'Enzo', role: 'Conseiller alternant sol', rayon: 'Sol' },
+  { id: 's9', name: 'Fathmi', role: 'Conseiller de vente cuisine', rayon: 'Cuisine' },
+  { id: 's10', name: 'Anissa', role: 'Conseillère de vente cuisine', rayon: 'Cuisine' },
+  { id: 's11', name: 'Héréti', role: 'Conseillère de vente cuisine', rayon: 'Cuisine' }
+];
+
+const RAYONS = ['Sanitaire', 'Sol', 'Cuisine'];
+
+const getCurrentMonthKey = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+};
+
+const getPrevMonthKey = (monthKey) => {
+  const [y, m] = monthKey.split('-').map(Number);
+  const d = new Date(y, m - 2, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+};
+
+const formatEuro = (val) => {
+  const num = Number(val) || 0;
+  return new Intl.NumberFormat('fr-FR', {
+    style: 'currency',
+    currency: 'EUR',
+    maximumFractionDigits: 0
+  }).format(num);
+};
+
+const formatMonthLabel = (monthKey) => {
+  if (!monthKey || !monthKey.includes('-')) return '';
+  const [y, m] = monthKey.split('-').map(Number);
+  const d = new Date(y, m - 1, 1);
+  const label = d.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+  return label.charAt(0).toUpperCase() + label.slice(1);
+};
+
+const createInitialState = () => {
+  const monthKey = getCurrentMonthKey();
+  const prevKey = getPrevMonthKey(monthKey);
+  const goalsBySeller = {};
+  INITIAL_SELLERS.forEach((s) => {
+    goalsBySeller[s.id] = { ...DEFAULT_GOALS };
+  });
+
+  return {
+    sellers: INITIAL_SELLERS,
+    activeSellerId: 's1',
+    goalsBySeller,
+    customIndicatorsBySeller: {},
+    entries: [
+      { id: 'e1', sellerId: 's1', type: 'ca', value: 14500, label: 'Rénovation salle de bain M. Dupont', date: `${monthKey}-02` },
+      { id: 'e2', sellerId: 's1', type: 'order', value: 11200, label: 'Commande sanitaire fournisseur', date: `${monthKey}-03` },
+      { id: 'e3', sellerId: 's1', type: 'loyalty', value: 8, label: 'Cartes créées en rayon', date: `${monthKey}-04` },
+      { id: 'e4', sellerId: 's1', type: 'quote', value: 12, label: 'Devis douche à l’italienne', date: `${monthKey}-05` },
+      { id: 'e5', sellerId: 's1', type: 'survey', value: 6, label: 'Relevés techniques secteur', date: `${monthKey}-06` },
+      { id: 'e6', sellerId: 's1', type: 'pose_package', value: 5, label: 'Forfaits pose parois & meubles', date: `${monthKey}-08` },
+      { id: 'e7', sellerId: 's1', type: 'site_validated', value: 4, label: 'Réception chantier Mme Bernard', date: `${monthKey}-10` },
+      { id: 'e8', sellerId: 's1', type: 'ca', value: 11800, label: 'Douche & vasques Lefèvre', date: `${monthKey}-12` },
+      { id: 'e9', sellerId: 's1', type: 'quote_transformed', value: 7, label: 'Signatures devis S2', date: `${monthKey}-14` },
+      { id: 'e10', sellerId: 's1', type: 'ca', value: 21000, label: 'CA mois précédent (réf. M-1)', date: `${prevKey}-20` },
+      { id: 'e11', sellerId: 's2', type: 'ca', value: 18900, label: 'Salle de bain complète', date: `${monthKey}-04` },
+      { id: 'e12', sellerId: 's2', type: 'order', value: 15100, label: 'Commande baignoire & robinetterie', date: `${monthKey}-06` },
+      { id: 'e13', sellerId: 's2', type: 'loyalty', value: 11, label: 'Cartes fidélité projet', date: `${monthKey}-09` }
+    ],
+    quotes: [
+      { id: 'q1', sellerId: 's1', client: 'M. & Mme Laurent', amount: 8450, followUpDate: `${monthKey}-19`, status: 'to_follow_up' },
+      { id: 'q2', sellerId: 's1', client: 'SCI Les Chênes', amount: 14200, followUpDate: `${monthKey}-20`, status: 'to_follow_up' },
+      { id: 'q3', sellerId: 's1', client: 'Sophie Moreau', amount: 4600, followUpDate: `${monthKey}-21`, status: 'followed_up' },
+      { id: 'q4', sellerId: 's2', client: 'Julien Schmitt', amount: 3850, followUpDate: `${monthKey}-18`, status: 'to_follow_up' }
+    ],
+    plans: {}
+  };
+};
+
+const loadAppState = () => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return createInitialState();
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.sellers) || parsed.sellers.length === 0) {
+      return createInitialState();
+    }
+    return {
+      sellers: parsed.sellers,
+      activeSellerId: parsed.activeSellerId || parsed.sellers[0].id,
+      goalsBySeller: parsed.goalsBySeller || {},
+      customIndicatorsBySeller: parsed.customIndicatorsBySeller || {},
+      entries: Array.isArray(parsed.entries) ? parsed.entries : [],
+      quotes: Array.isArray(parsed.quotes) ? parsed.quotes : [],
+      plans: parsed.plans || {}
+    };
+  } catch {
+    return createInitialState();
+  }
+};
+
+// --- ERROR BOUNDARY ---
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, message: error?.message || 'Erreur inattendue' };
+  }
+
+  handleHardReset = () => {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    window.location.reload();
+  };
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-[#F4F6F9] flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-md border border-slate-200 text-center space-y-3">
+            <AlertCircle className="w-8 h-8 text-rose-500 mx-auto" />
+            <h2 className="text-sm font-extrabold text-[#0F2744]">
+              Une erreur d'affichage est survenue
+            </h2>
+            <p className="text-xs text-slate-500">{this.state.message}</p>
+            <button
+              onClick={this.handleHardReset}
+              className="w-full py-2.5 rounded-xl bg-[#66B032] text-white text-xs font-extrabold hover:bg-[#579928] transition-colors"
+            >
+              Réinitialiser et recharger
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+// --- COMPOSANT PRINCIPAL ---
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <VendeurFlowApp />
+    </ErrorBoundary>
+  );
+}
+
+function VendeurFlowApp() {
+  const [appState, setAppState] = useState(loadAppState);
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [currentMonth, setCurrentMonth] = useState(getCurrentMonthKey);
+  const [toast, setToast] = useState(null);
+  const [copiedSummary, setCopiedSummary] = useState(false);
+
+  // Modales & formulaires
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [entryType, setEntryType] = useState('ca');
+  const [entryValue, setEntryValue] = useState('');
+  const [entryLabel, setEntryLabel] = useState('');
+  const [entryDate, setEntryDate] = useState(() => new Date().toISOString().slice(0, 10));
+
+  const [isAddSellerOpen, setIsAddSellerOpen] = useState(false);
+  const [newSellerName, setNewSellerName] = useState('');
+  const [newSellerRole, setNewSellerRole] = useState('');
+  const [newSellerRayon, setNewSellerRayon] = useState('Sanitaire');
+
+  const [isResetModalOpen, setIsResetModalOpen] = useState(false);
+
+  const [quoteClient, setQuoteClient] = useState('');
+  const [quoteAmount, setQuoteAmount] = useState('');
+  const [quoteDate, setQuoteDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [quoteFilter, setQuoteFilter] = useState('all');
+
+  const [historyFilter, setHistoryFilter] = useState('all');
+
+  const [newIndLabel, setNewIndLabel] = useState('');
+  const [newIndUnit, setNewIndUnit] = useState('unité');
+  const [newIndGoal, setNewIndGoal] = useState('5');
+  const [newIndIsCurrency, setNewIndIsCurrency] = useState(false);
+
+  const fileInputRef = useRef(null);
+
+  // Sauvegarde automatique dans localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+    } catch {
+      // Ignore quota exceeded
+    }
+  }, [appState]);
+
+  const showToast = (msg) => {
+    setToast(msg);
+    setTimeout(() => {
+      setToast((prev) => (prev === msg ? null : prev));
+    }, 2600);
+  };
+
+  const { sellers, activeSellerId, goalsBySeller, customIndicatorsBySeller, entries, quotes, plans } = appState;
+
+  const activeSeller = useMemo(
+    () => sellers.find((s) => s.id === activeSellerId) || sellers[0],
+    [sellers, activeSellerId]
+  );
+
+  const goals = goalsBySeller[activeSeller.id] || DEFAULT_GOALS;
+  const planKey = `${activeSeller.id}_${currentMonth}`;
+  const currentPlan = plans[planKey] || '';
+
+  const sellerCustomIndicators = useMemo(
+    () =>
+      (customIndicatorsBySeller[activeSeller.id] || []).map((ci) => ({
+        ...ci,
+        iconName: 'Target',
+        bgClass: 'bg-fuchsia-50',
+        textClass: 'text-fuchsia-700',
+        barClass: 'bg-fuchsia-600',
+        isCustom: true,
+        group: 'custom'
+      })),
+    [customIndicatorsBySeller, activeSeller.id]
+  );
+
+  const allIndicators = useMemo(
+    () => [...BASE_INDICATORS, ...sellerCustomIndicators],
+    [sellerCustomIndicators]
+  );
+
+  const indicatorMap = useMemo(() => {
+    const map = {};
+    allIndicators.forEach((ind) => {
+      map[ind.key] = ind;
+    });
+    return map;
+  }, [allIndicators]);
+
+  const sellerEntries = useMemo(
+    () => entries.filter((e) => e.sellerId === activeSeller.id),
+    [entries, activeSeller.id]
+  );
+
+  const sellerQuotes = useMemo(
+    () => quotes.filter((q) => q.sellerId === activeSeller.id),
+    [quotes, activeSeller.id]
+  );
+
+  const monthEntries = useMemo(
+    () =>
+      sellerEntries
+        .filter((e) => e.date && e.date.startsWith(currentMonth))
+        .sort((a, b) => b.date.localeCompare(a.date)),
+    [sellerEntries, currentMonth]
+  );
+
+  const prevMonthKey = useMemo(() => getPrevMonthKey(currentMonth), [currentMonth]);
+
+  const shiftMonth = (delta) => {
+    const [y, m] = currentMonth.split('-').map(Number);
+    const d = new Date(y, m - 1 + delta, 1);
+    setCurrentMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+  };
+
+  // Calcul des KPI du vendeur actif
+  const stats = useMemo(() => {
+    const totals = {};
+    const pcts = {};
+    allIndicators.forEach((ind) => {
+      totals[ind.key] = 0;
+    });
+    monthEntries.forEach((e) => {
+      if (totals[e.type] !== undefined) {
+        totals[e.type] += Number(e.value) || 0;
+      }
+    });
+
+    allIndicators.forEach((ind) => {
+      const g = Math.max(Number(goals[ind.key]) || 1, 1);
+      pcts[ind.key] = Math.round((totals[ind.key] / g) * 100);
+    });
+
+    // Comparatif M-1 sur le CA
+    const prevMonthCa = sellerEntries
+      .filter((e) => e.type === 'ca' && e.date && e.date.startsWith(prevMonthKey))
+      .reduce((sum, e) => sum + (Number(e.value) || 0), 0);
+    const caVsPrevPct =
+      prevMonthCa > 0 ? Math.round(((totals.ca - prevMonthCa) / prevMonthCa) * 100) : null;
+
+    // Rythme attendu & Atterrissage
+    const [selY, selM] = currentMonth.split('-').map(Number);
+    const daysInMonth = new Date(selY, selM, 0).getDate();
+    const now = new Date();
+    const isCurrentMonth = now.getFullYear() === selY && now.getMonth() + 1 === selM;
+    const elapsedDays = isCurrentMonth
+      ? Math.max(now.getDate(), 1)
+      : currentMonth < getCurrentMonthKey()
+      ? daysInMonth
+      : 1;
+    const expectedPct = Math.round((elapsedDays / daysInMonth) * 100);
+    const projectedCa = Math.round((totals.ca / elapsedDays) * daysInMonth);
+    const paceGap = pcts.ca - expectedPct;
+
+    const quoteToFollowUp = sellerQuotes.filter((q) => q.status === 'to_follow_up').length;
+    const quoteFollowedUp = sellerQuotes.filter((q) => q.status === 'followed_up').length;
+    const quoteTransformed = sellerQuotes.filter((q) => q.status === 'transformed').length;
+    const quoteLost = sellerQuotes.filter((q) => q.status === 'lost').length;
+    const conversionRate =
+      totals.quote > 0 ? Math.round((totals.quote_transformed / totals.quote) * 100) : 0;
+
+    return {
+      totals,
+      pcts,
+      expectedPct,
+      projectedCa,
+      paceGap,
+      caVsPrevPct,
+      quoteToFollowUp,
+      quoteFollowedUp,
+      quoteTransformed,
+      quoteLost,
+      conversionRate
+    };
+  }, [allIndicators, monthEntries, sellerEntries, prevMonthKey, currentMonth, goals, sellerQuotes]);
+
+  // --- ACTIONS ---
+  const openAddModal = (type = 'ca') => {
+    setEntryType(type);
+    setEntryValue('');
+    setEntryLabel('');
+    const today = new Date().toISOString().slice(0, 10);
+    setEntryDate(today.startsWith(currentMonth) ? today : `${currentMonth}-01`);
+    setIsAddModalOpen(true);
+  };
+
+  const handleAddEntry = (e) => {
+    e.preventDefault();
+    const numeric = Number(String(entryValue).replace(',', '.'));
+    if (!numeric || numeric <= 0) {
+      showToast('Veuillez saisir une valeur positive');
+      return;
+    }
+    const newEntry = {
+      id: `e_${Date.now()}`,
+      sellerId: activeSeller.id,
+      type: entryType,
+      value: numeric,
+      label: entryLabel.trim() || indicatorMap[entryType]?.label || entryType,
+      date: entryDate
+    };
+    setAppState((prev) => ({
+      ...prev,
+      entries: [newEntry, ...prev.entries]
+    }));
+    setIsAddModalOpen(false);
+    showToast('Saisie ajoutée !');
+  };
+
+  const handleQuickIncrement = (ind) => {
+    const step = ind.isCurrency ? 500 : 1;
+    const newEntry = {
+      id: `e_${Date.now()}`,
+      sellerId: activeSeller.id,
+      type: ind.key,
+      value: step,
+      label: `Ajout rapide ${ind.short}`,
+      date: new Date().toISOString().slice(0, 10)
+    };
+    setAppState((prev) => ({
+      ...prev,
+      entries: [newEntry, ...prev.entries]
+    }));
+    showToast(`+${ind.isCurrency ? formatEuro(step) : '1'} (${ind.short})`);
+  };
+
+  const handleDeleteEntry = (id) => {
+    setAppState((prev) => ({
+      ...prev,
+      entries: prev.entries.filter((e) => e.id !== id)
+    }));
+    showToast('Saisie supprimée');
+  };
+
+  const handleAddSeller = (e) => {
+    e.preventDefault();
+    const name = newSellerName.trim();
+    if (!name) return;
+    const newId = `s_${Date.now()}`;
+    const newSeller = {
+      id: newId,
+      name,
+      role: newSellerRole.trim() || `Conseiller de vente ${newSellerRayon.toLowerCase()}`,
+      rayon: newSellerRayon
+    };
+    setAppState((prev) => ({
+      ...prev,
+      sellers: [...prev.sellers, newSeller],
+      activeSellerId: newId,
+      goalsBySeller: {
+        ...prev.goalsBySeller,
+        [newId]: { ...DEFAULT_GOALS }
+      }
+    }));
+    setNewSellerName('');
+    setNewSellerRole('');
+    setIsAddSellerOpen(false);
+    showToast(`Profil ${name} ajouté !`);
+  };
+
+  const handleDeleteSeller = (sellerId) => {
+    if (sellers.length <= 1) {
+      showToast('Conservez au moins un profil vendeur');
+      return;
+    }
+    const target = sellers.find((s) => s.id === sellerId);
+    setAppState((prev) => {
+      const nextSellers = prev.sellers.filter((s) => s.id !== sellerId);
+      const nextActive = prev.activeSellerId === sellerId ? nextSellers[0].id : prev.activeSellerId;
+      return {
+        ...prev,
+        sellers: nextSellers,
+        activeSellerId: nextActive
+      };
+    });
+    showToast(`Profil ${target?.name || ''} supprimé`);
+  };
+
+  const handleUpdateGoal = (key, rawValue) => {
+    const val = Math.max(Number(rawValue) || 0, 0);
+    setAppState((prev) => ({
+      ...prev,
+      goalsBySeller: {
+        ...prev.goalsBySeller,
+        [activeSeller.id]: {
+          ...(prev.goalsBySeller[activeSeller.id] || DEFAULT_GOALS),
+          [key]: val
+        }
+      }
+    }));
+  };
+
+  const handleAddCustomIndicator = (e) => {
+    e.preventDefault();
+    const label = newIndLabel.trim();
+    const goalVal = Math.max(Number(newIndGoal) || 1, 1);
+    if (!label) {
+      showToast('Indiquez un nom de challenge');
+      return;
+    }
+    const key = `custom_${Date.now()}`;
+    const newInd = {
+      key,
+      label,
+      short: label.length > 14 ? `${label.slice(0, 12)}…` : label,
+      unit: newIndIsCurrency ? '€' : (newIndUnit.trim() || 'unité'),
+      isCurrency: newIndIsCurrency
+    };
+    setAppState((prev) => ({
+      ...prev,
+      customIndicatorsBySeller: {
+        ...prev.customIndicatorsBySeller,
+        [activeSeller.id]: [...(prev.customIndicatorsBySeller[activeSeller.id] || []), newInd]
+      },
+      goalsBySeller: {
+        ...prev.goalsBySeller,
+        [activeSeller.id]: {
+          ...(prev.goalsBySeller[activeSeller.id] || DEFAULT_GOALS),
+          [key]: goalVal
+        }
+      }
+    }));
+    setNewIndLabel('');
+    setNewIndUnit('unité');
+    setNewIndGoal('5');
+    setNewIndIsCurrency(false);
+    showToast(`Challenge « ${label} » créé !`);
+  };
+
+  const handleDeleteCustomIndicator = (indKey) => {
+    setAppState((prev) => ({
+      ...prev,
+      customIndicatorsBySeller: {
+        ...prev.customIndicatorsBySeller,
+        [activeSeller.id]: (prev.customIndicatorsBySeller[activeSeller.id] || []).filter(
+          (ci) => ci.key !== indKey
+        )
+      }
+    }));
+    showToast('Indicateur personnalisé supprimé');
+  };
+
+  const handleAddQuote = (e) => {
+    e.preventDefault();
+    if (!quoteClient.trim() || !quoteAmount) {
+      showToast('Renseignez le client et le montant');
+      return;
+    }
+    const newQuote = {
+      id: `q_${Date.now()}`,
+      sellerId: activeSeller.id,
+      client: quoteClient.trim(),
+      amount: Number(quoteAmount) || 0,
+      followUpDate: quoteDate,
+      status: 'to_follow_up'
+    };
+    const newEntry = {
+      id: `e_q_${Date.now()}`,
+      sellerId: activeSeller.id,
+      type: 'quote',
+      value: 1,
+      label: `Devis créé : ${quoteClient.trim()}`,
+      date: quoteDate
+    };
+    setAppState((prev) => ({
+      ...prev,
+      quotes: [newQuote, ...prev.quotes],
+      entries: [newEntry, ...prev.entries]
+    }));
+    setQuoteClient('');
+    setQuoteAmount('');
+    showToast('Devis ajouté (+1 devis créé)');
+  };
+
+  const handleUpdateQuoteStatus = (quote, newStatus) => {
+    setAppState((prev) => {
+      const nextQuotes = prev.quotes.map((q) =>
+        q.id === quote.id ? { ...q, status: newStatus } : q
+      );
+      let nextEntries = prev.entries;
+      if (newStatus === 'transformed' && quote.status !== 'transformed') {
+        nextEntries = [
+          {
+            id: `e_tr_${Date.now()}`,
+            sellerId: activeSeller.id,
+            type: 'quote_transformed',
+            value: 1,
+            label: `Devis transformé : ${quote.client}`,
+            date: new Date().toISOString().slice(0, 10)
+          },
+          ...prev.entries
+        ];
+      }
+      return { ...prev, quotes: nextQuotes, entries: nextEntries };
+    });
+    if (newStatus === 'transformed' && quote.status !== 'transformed') {
+      showToast(`Bravo ! Devis ${quote.client} transformé (+1)`);
+    }
+  };
+
+  const handleDeleteQuote = (id) => {
+    setAppState((prev) => ({
+      ...prev,
+      quotes: prev.quotes.filter((q) => q.id !== id)
+    }));
+    showToast('Devis supprimé');
+  };
+
+  const handleResetMonth = () => {
+    setAppState((prev) => ({
+      ...prev,
+      entries: prev.entries.filter(
+        (e) => !(e.sellerId === activeSeller.id && e.date && e.date.startsWith(currentMonth))
+      )
+    }));
+    setIsResetModalOpen(false);
+    showToast(`Mois réinitialisé pour ${activeSeller.name}`);
+  };
+
+  const handleCopySummary = async () => {
+    const lines = [
+      `📊 Point individuel — ${activeSeller.name} (${activeSeller.role})`,
+      `📅 ${formatMonthLabel(currentMonth)}`,
+      `• CA réalisé : ${formatEuro(stats.totals.ca)} / ${formatEuro(goals.ca)} (${stats.pcts.ca}%)`,
+      `• Rythme attendu : ${stats.expectedPct}% (${stats.paceGap >= 0 ? `+${stats.paceGap}` : stats.paceGap} pts)`,
+      `• Atterrissage fin de mois : ${formatEuro(stats.projectedCa)}`,
+      `• Devis à relancer : ${stats.quoteToFollowUp} | Taux de transfo : ${stats.conversionRate}%`,
+      currentPlan.trim() ? `\n🎯 Plan d'action :\n${currentPlan.trim()}` : ''
+    ].filter(Boolean);
+
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      setCopiedSummary(true);
+      showToast('Résumé copié !');
+      setTimeout(() => setCopiedSummary(false), 2000);
+    } catch {
+      showToast('Copie non disponible sur ce navigateur');
+    }
+  };
+
+  const handleExportCSV = () => {
+    const header = ['Date', 'Vendeur', 'Rayon', 'Indicateur', 'Libellé', 'Valeur'];
+    const rows = monthEntries.map((e) => [
+      e.date,
+      activeSeller.name,
+      activeSeller.rayon,
+      indicatorMap[e.type]?.label || e.type,
+      `"${String(e.label || '').replace(/"/g, '""')}"`,
+      e.value
+    ]);
+    const csv = [header.join(';'), ...rows.map((r) => r.join(';'))].join('\n');
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `VendeurFlow_${activeSeller.name}_${currentMonth}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Export CSV téléchargé');
+  };
+
+  const handleExportJSON = () => {
+    const payload = {
+      version: 4,
+      exportedAt: new Date().toISOString(),
+      ...appState
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `VendeurFlow_Sauvegarde_${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Sauvegarde JSON exportée !');
+  };
+
+  const handleImportJSON = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const data = JSON.parse(String(ev.target?.result || '{}'));
+        if (!Array.isArray(data.sellers) || data.sellers.length === 0) {
+          showToast('Fichier JSON non reconnu');
+          return;
+        }
+        setAppState({
+          sellers: data.sellers,
+          activeSellerId: data.activeSellerId || data.sellers[0].id,
+          goalsBySeller: data.goalsBySeller || {},
+          customIndicatorsBySeller: data.customIndicatorsBySeller || {},
+          entries: Array.isArray(data.entries) ? data.entries : [],
+          quotes: Array.isArray(data.quotes) ? data.quotes : [],
+          plans: data.plans || {}
+        });
+        showToast('Sauvegarde JSON restaurée !');
+      } catch {
+        showToast('Fichier JSON invalide');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  const resultIndicators = BASE_INDICATORS.filter((i) => i.group === 'result');
+  const activityIndicators = BASE_INDICATORS.filter((i) => i.group === 'activity');
+
+  const filteredQuotes = useMemo(
+    () => (quoteFilter === 'all' ? sellerQuotes : sellerQuotes.filter((q) => q.status === quoteFilter)),
+    [sellerQuotes, quoteFilter]
+  );
+
+  const filteredHistory = useMemo(
+    () => (historyFilter === 'all' ? monthEntries : monthEntries.filter((e) => e.type === historyFilter)),
+    [monthEntries, historyFilter]
+  );
+
+  const renderKpiCard = (ind) => {
+    const val = stats.totals[ind.key] || 0;
+    const goal = goals[ind.key] || 0;
+    const pct = stats.pcts[ind.key] || 0;
+    const remaining = Math.max(goal - val, 0);
+
+    return (
+      <div
+        key={ind.key}
+        className="bg-white rounded-2xl p-4 shadow-sm border border-[#D8E1EC]"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div
+              className={`w-9 h-9 rounded-xl shrink-0 ${ind.bgClass} ${ind.textClass} flex items-center justify-center`}
+            >
+              {renderIndicatorIcon(ind.iconName, 'w-4 h-4')}
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-[#0F2744] truncate">{ind.label}</p>
+              <p className="text-[11px] text-slate-500">
+                <strong className="text-[#0F2744]">
+                  {ind.isCurrency ? formatEuro(val) : val}
+                </strong>{' '}
+                / {ind.isCurrency ? formatEuro(goal) : `${goal} ${ind.unit}`}
+              </p>
+            </div>
+          </div>
+          <span
+            className={`text-[11px] font-extrabold px-2 py-0.5 rounded-lg shrink-0 ${ind.bgClass} ${ind.textClass}`}
+          >
+            {pct}%
+          </span>
+        </div>
+
+        <div className="mt-3 w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+          <div
+            className={`h-full ${ind.barClass} rounded-full transition-all duration-500`}
+            style={{ width: `${Math.min(pct, 100)}%` }}
+          />
+        </div>
+
+        <div className="mt-2.5 flex items-center justify-between">
+          <span className="text-[10px] font-semibold text-slate-400">
+            {remaining === 0
+              ? 'Objectif atteint !'
+              : `Reste ${ind.isCurrency ? formatEuro(remaining) : `${remaining} ${ind.unit}`}`}
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => handleQuickIncrement(ind)}
+              className="px-2 py-1 rounded-lg bg-[#EEF7E8] hover:bg-[#ddf0d0] text-[#4B8A22] text-[10px] font-extrabold transition-colors"
+            >
+              +{ind.isCurrency ? '500€' : '1'}
+            </button>
+            <button
+              type="button"
+              onClick={() => openAddModal(ind.key)}
+              className="p-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[#0F2744] transition-colors"
+              aria-label={`Saisie détaillée ${ind.label}`}
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="min-h-screen bg-[#F4F6F9] text-[#0F2744] pb-24 font-sans">
+      {/* Toast */}
+      {toast && (
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-[#0F2744] text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 border border-[#66B032]">
+          <CheckCircle2 className="w-4 h-4 text-[#A9DF82]" />
+          <span>{toast}</span>
+        </div>
+      )}
+
+      {/* En-tête Leroy Merlin Navy */}
+      <header className="bg-[#0F2744] text-white px-4 pt-4 pb-6 shadow-md">
+        <div className="max-w-3xl mx-auto space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-[#66B032] flex items-center justify-center font-black text-white text-sm shadow-sm">
+                  VF
+                </div>
+                <div>
+                  <h1 className="text-lg font-extrabold tracking-tight leading-tight">VendeurFlow</h1>
+                  <p className="text-[11px] text-slate-300 leading-tight">
+                    Animation &amp; suivi individuel des objectifs
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => openAddModal('ca')}
+              className="px-3.5 py-2 rounded-xl bg-[#66B032] hover:bg-[#579928] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm transition-colors"
+            >
+              <Plus className="w-4 h-4" /> Saisir
+            </button>
+          </div>
+
+          {/* Barre Multi-vendeurs + Sélecteur de mois */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
+            <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2 bg-white/10 rounded-xl px-2.5 py-1.5 flex-1 sm:flex-initial">
+                <Users className="w-3.5 h-3.5 text-[#A9DF82] shrink-0" />
+                <select
+                  value={activeSeller.id}
+                  onChange={(e) =>
+                    setAppState((prev) => ({ ...prev, activeSellerId: e.target.value }))
+                  }
+                  className="bg-transparent text-xs font-bold text-white outline-none cursor-pointer pr-1"
+                >
+                  {RAYONS.map((rayon) => {
+                    const group = sellers.filter((s) => s.rayon === rayon);
+                    if (group.length === 0) return null;
+                    return (
+                      <optgroup key={rayon} label={`Rayon ${rayon}`} className="text-[#0F2744]">
+                        {group.map((s) => (
+                          <option key={s.id} value={s.id} className="text-[#0F2744]">
+                            {s.name} — {s.role}
+                          </option>
+                        ))}
+                      </optgroup>
+                    );
+                  })}
+                  {sellers.some((s) => !RAYONS.includes(s.rayon)) && (
+                    <optgroup label="Autres" className="text-[#0F2744]">
+                      {sellers
+                        .filter((s) => !RAYONS.includes(s.rayon))
+                        .map((s) => (
+                          <option key={s.id} value={s.id} className="text-[#0F2744]">
+                            {s.name} — {s.role}
+                          </option>
+                        ))}
+                    </optgroup>
+                  )}
+                </select>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsAddSellerOpen(true)}
+                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors"
+                title="Ajouter un vendeur"
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDeleteSeller(activeSeller.id)}
+                className="p-2 rounded-xl bg-white/10 hover:bg-rose-500/80 text-white transition-colors"
+                title="Supprimer le profil actif"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between sm:justify-end gap-1 bg-white/10 rounded-xl p-1">
+              <button
+                type="button"
+                onClick={() => shiftMonth(-1)}
+                className="p-1.5 rounded-lg hover:bg-white/15 transition-colors"
+                aria-label="Mois précédent"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <label className="relative flex items-center gap-1.5 px-2 py-0.5 cursor-pointer">
+                <Calendar className="w-3.5 h-3.5 text-[#A9DF82]" />
+                <span className="text-xs font-bold whitespace-nowrap">
+                  {formatMonthLabel(currentMonth)}
+                </span>
+                <input
+                  type="month"
+                  value={currentMonth}
+                  onChange={(e) => e.target.value && setCurrentMonth(e.target.value)}
+                  className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => shiftMonth(1)}
+                className="p-1.5 rounded-lg hover:bg-white/15 transition-colors"
+                aria-label="Mois suivant"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Contenu principal */}
+      <main className="max-w-3xl mx-auto px-4 -mt-3 space-y-4">
+        {/* --- ONGLET TABLEAU DE BORD --- */}
+        {activeTab === 'dashboard' && (
+          <>
+            {/* Carte Principale CA + Rythme & Atterrissage */}
+            <div className="bg-white rounded-2xl p-4 shadow-sm border border-[#D8E1EC]">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#0F2744] text-white">
+                      {activeSeller.rayon}
+                    </span>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                      {activeSeller.name} — CA mensuel
+                    </p>
+                  </div>
+                  <div className="flex items-baseline gap-2 mt-1">
+                    <span className="text-2xl font-black text-[#0F2744]">
+                      {formatEuro(stats.totals.ca)}
+                    </span>
+                    <span className="text-xs font-semibold text-slate-400">
+                      / {formatEuro(goals.ca)}
+                    </span>
+                  </div>
+                </div>
+                <span className="text-sm font-black px-2.5 py-1 rounded-xl bg-[#EEF7E8] text-[#4B8A22]">
+                  {stats.pcts.ca}%
+                </span>
+              </div>
+
+              <div className="mt-3 w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-[#66B032] rounded-full transition-all duration-500"
+                  style={{ width: `${Math.min(stats.pcts.ca, 100)}%` }}
+                />
+              </div>
+
+              <div className="text-[11px] font-medium text-slate-500 mt-1.5 flex items-center justify-between gap-2 flex-wrap">
+                <span>
+                  {stats.totals.ca >= goals.ca
+                    ? 'Objectif CA atteint !'
+                    : `Reste ${formatEuro(goals.ca - stats.totals.ca)} à réaliser`}
+                </span>
+                {stats.caVsPrevPct !== null && (
+                  <span
+                    className={`font-bold ${
+                      stats.caVsPrevPct >= 0 ? 'text-[#4B8A22]' : 'text-rose-600'
+                    }`}
+                  >
+                    {stats.caVsPrevPct >= 0 ? `+${stats.caVsPrevPct}%` : `${stats.caVsPrevPct}%`} vs M-1
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-slate-100">
+                <div className="bg-[#F4F6F9] rounded-xl p-2.5 text-center">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase">Rythme attendu</p>
+                  <p className="text-sm font-black text-[#0F2744] mt-0.5">{stats.expectedPct}%</p>
+                </div>
+                <div className="bg-[#F4F6F9] rounded-xl p-2.5 text-center">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase">Écart rythme</p>
+                  <p
+                    className={`text-sm font-black mt-0.5 ${
+                      stats.paceGap >= 0 ? 'text-[#4B8A22]' : 'text-rose-600'
+                    }`}
+                  >
+                    {stats.paceGap >= 0 ? `+${stats.paceGap}` : stats.paceGap} pts
+                  </p>
+                </div>
+                <div className="bg-[#EEF7E8] rounded-xl p-2.5 text-center">
+                  <p className="text-[10px] font-bold text-[#4B8A22] uppercase">Atterrissage</p>
+                  <p className="text-sm font-black text-[#0F2744] mt-0.5">
+                    {formatEuro(stats.projectedCa)}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Alerte devis à relancer */}
+            {stats.quoteToFollowUp > 0 && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('quotes')}
+                className="w-full bg-amber-50 border border-amber-200 rounded-2xl p-3 flex items-center justify-between text-left hover:bg-amber-100/70 transition-colors"
+              >
+                <div className="flex items-center gap-2.5">
+                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                  <span className="text-xs font-bold text-amber-900">
+                    {stats.quoteToFollowUp} devis à relancer pour {activeSeller.name}
+                  </span>
+                </div>
+                <span className="text-[11px] font-extrabold text-amber-700">Voir →</span>
+              </button>
+            )}
+
+            {/* Niveau 1 : Top 3 Résultats */}
+            <section>
+              <div className="flex items-center justify-between px-1 mb-2">
+                <h2 className="text-xs font-extrabold text-[#0F2744] uppercase tracking-wider">
+                  Top 3 Résultats
+                </h2>
+                <span className="text-[11px] font-semibold text-slate-400">
+                  {monthEntries.length} saisie(s) ce mois
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {resultIndicators.map(renderKpiCard)}
+              </div>
+            </section>
+
+            {/* Niveau 2 : Activité & Leviers */}
+            <section>
+              <h2 className="text-xs font-extrabold text-[#0F2744] uppercase tracking-wider px-1 mb-2">
+                Activité &amp; Leviers
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {activityIndicators.map(renderKpiCard)}
+              </div>
+            </section>
+
+            {/* Challenges & Indicateurs personnalisés */}
+            {sellerCustomIndicators.length > 0 && (
+              <section>
+                <h2 className="text-xs font-extrabold text-fuchsia-800 uppercase tracking-wider px-1 mb-2">
+                  Challenges &amp; Indicateurs personnalisés
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {sellerCustomIndicators.map(renderKpiCard)}
+                </div>
+              </section>
+            )}
+
+            {/* Plan d'action & Entretien */}
+            <section className="bg-white rounded-2xl p-4 shadow-sm border border-[#D8E1EC]">
+              <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <MessageSquare className="w-4 h-4 text-[#66B032]" />
+                  <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#0F2744]">
+                    Plan d'action &amp; Entretien ({activeSeller.name})
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCopySummary}
+                  className="px-2.5 py-1 rounded-xl bg-[#0F2744] hover:bg-[#1a3a61] text-white text-[10px] font-bold flex items-center gap-1 transition-colors shrink-0"
+                >
+                  {copiedSummary ? (
+                    <>
+                      <Check className="w-3 h-3 text-[#A9DF82]" /> Copié
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3 h-3" /> Copier le résumé
+                    </>
+                  )}
+                </button>
+              </div>
+              <textarea
+                rows={3}
+                value={currentPlan}
+                onChange={(e) =>
+                  setAppState((prev) => ({
+                    ...prev,
+                    plans: { ...prev.plans, [planKey]: e.target.value }
+                  }))
+                }
+                placeholder="Notez ici les priorités fixées avec le conseiller pour la semaine..."
+                className="w-full rounded-xl border border-[#D8E1EC] bg-[#F4F6F9] p-3 text-xs text-[#0F2744] placeholder:text-slate-400 outline-none focus:border-[#66B032]"
+              />
+            </section>
+          </>
+        )}
+
+        {/* --- ONGLET DEVIS --- */}
+        {activeTab === 'quotes' && (
+          <div className="space-y-4">
+            <form
+              onSubmit={handleAddQuote}
+              className="bg-white rounded-2xl p-4 shadow-sm border border-[#D8E1EC] space-y-3"
+            >
+              <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#0F2744]">
+                Nouveau devis à suivre ({activeSeller.name})
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input
+                  type="text"
+                  placeholder="Nom du client"
+                  value={quoteClient}
+                  onChange={(e) => setQuoteClient(e.target.value)}
+                  className="rounded-xl border border-[#D8E1EC] px-3 py-2 text-xs outline-none focus:border-[#66B032]"
+                />
+                <input
+                  type="number"
+                  placeholder="Montant (€)"
+                  value={quoteAmount}
+                  onChange={(e) => setQuoteAmount(e.target.value)}
+                  className="rounded-xl border border-[#D8E1EC] px-3 py-2 text-xs outline-none focus:border-[#66B032]"
+                />
+                <input
+                  type="date"
+                  value={quoteDate}
+                  onChange={(e) => setQuoteDate(e.target.value)}
+                  className="rounded-xl border border-[#D8E1EC] px-3 py-2 text-xs outline-none focus:border-[#66B032]"
+                />
+              </div>
+              <button
+                type="submit"
+                className="w-full py-2.5 rounded-xl bg-[#66B032] hover:bg-[#579928] text-white text-xs font-extrabold transition-colors"
+              >
+                Ajouter le devis
+              </button>
+            </form>
+
+            <div className="flex gap-1.5 overflow-x-auto pb-1">
+              {[
+                { id: 'all', label: `Tous (${sellerQuotes.length})` },
+                { id: 'to_follow_up', label: `À relancer (${stats.quoteToFollowUp})` },
+                { id: 'followed_up', label: `Relancés (${stats.quoteFollowedUp})` },
+                { id: 'transformed', label: `Transformés (${stats.quoteTransformed})` },
+                { id: 'lost', label: `Perdus (${stats.quoteLost})` }
+              ].map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setQuoteFilter(f.id)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors ${
+                    quoteFilter === f.id
+                      ? 'bg-[#0F2744] text-white'
+                      : 'bg-white border border-[#D8E1EC] text-slate-600'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="space-y-2">
+              {filteredQuotes.length === 0 ? (
+                <div className="bg-white rounded-2xl p-6 text-center text-xs text-slate-400 border border-[#D8E1EC]">
+                  Aucun devis dans cette catégorie pour {activeSeller.name}.
+                </div>
+              ) : (
+                filteredQuotes.map((q) => (
+                  <div
+                    key={q.id}
+                    className="bg-white rounded-2xl p-3.5 shadow-sm border border-[#D8E1EC] flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                  >
+                    <div>
+                      <p className="text-xs font-extrabold text-[#0F2744]">{q.client}</p>
+                      <p className="text-[11px] text-slate-500">
+                        <strong className="text-[#4B8A22]">{formatEuro(q.amount)}</strong> • Relance :{' '}
+                        {q.followUpDate}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <select
+                        value={q.status}
+                        onChange={(e) => handleUpdateQuoteStatus(q, e.target.value)}
+                        className="rounded-lg border border-[#D8E1EC] px-2 py-1 text-[11px] font-bold text-[#0F2744] bg-[#F4F6F9]"
+                      >
+                        <option value="to_follow_up">À relancer</option>
+                        <option value="followed_up">Relancé</option>
+                        <option value="transformed">Transformé</option>
+                        <option value="lost">Perdu</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteQuote(q.id)}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                        aria-label="Supprimer ce devis"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* --- ONGLET HISTORIQUE --- */}
+        {activeTab === 'history' && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <select
+                value={historyFilter}
+                onChange={(e) => setHistoryFilter(e.target.value)}
+                className="rounded-xl border border-[#D8E1EC] bg-white px-3 py-2 text-xs font-bold text-[#0F2744]"
+              >
+                <option value="all">Tous les indicateurs</option>
+                {allIndicators.map((ind) => (
+                  <option key={ind.key} value={ind.key}>
+                    {ind.label}
+                  </option>
+                ))}
+              </select>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleExportCSV}
+                  className="px-3 py-2 rounded-xl bg-[#0F2744] text-white text-xs font-bold flex items-center gap-1.5"
+                >
+                  <Download className="w-3.5 h-3.5" /> Export CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsResetModalOpen(true)}
+                  className="p-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100"
+                  title="Réinitialiser ce mois"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              {filteredHistory.length === 0 ? (
+                <div className="bg-white rounded-2xl p-6 text-center text-xs text-slate-400 border border-[#D8E1EC]">
+                  Aucune saisie enregistrée ce mois-ci pour {activeSeller.name}.
+                </div>
+              ) : (
+                filteredHistory.map((item) => {
+                  const ind = indicatorMap[item.type] || BASE_INDICATORS[0];
+                  return (
+                    <div
+                      key={item.id}
+                      className="bg-white rounded-2xl p-3.5 shadow-sm border border-[#D8E1EC] flex items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div
+                          className={`w-8 h-8 rounded-xl shrink-0 ${ind.bgClass} ${ind.textClass} flex items-center justify-center`}
+                        >
+                          {renderIndicatorIcon(ind.iconName, 'w-4 h-4')}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-[#0F2744] truncate">{item.label}</p>
+                          <p className="text-[10px] text-slate-400">
+                            {ind.label} • {item.date}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-xs font-black text-[#0F2744]">
+                          {ind.isCurrency ? formatEuro(item.value) : `+${item.value}`}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteEntry(item.id)}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                          aria-label="Supprimer cette saisie"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* --- ONGLET OBJECTIFS & SAUVEGARDE --- */}
+        {activeTab === 'goals' && (
+          <div className="space-y-4">
+            <div className="bg-white rounded-2xl p-4 shadow-sm border border-[#D8E1EC] space-y-3">
+              <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#0F2744]">
+                Objectifs mensuels — {activeSeller.name} ({activeSeller.rayon})
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {allIndicators.map((ind) => (
+                  <div key={ind.key} className="space-y-1">
+                    <label className="text-[11px] font-bold text-slate-600 flex justify-between">
+                      <span>{ind.label}</span>
+                      <span className="text-slate-400">{ind.unit}</span>
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={goals[ind.key] ?? 0}
+                      onChange={(e) => handleUpdateGoal(ind.key, e.target.value)}
+                      className="w-full rounded-xl border border-[#D8E1EC] bg-[#F4F6F9] px-3 py-2 text-xs font-bold text-[#0F2744] outline-none focus:border-[#66B032]"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Challenges & Indicateurs personnalisés */}
+            <div className="bg-white rounded-2xl p-4 shadow-sm border border-[#D8E1EC] space-y-3">
+              <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#0F2744]">
+                Challenges &amp; Indicateurs personnalisés — {activeSeller.name}
+              </h2>
+              <form onSubmit={handleAddCustomIndicator} className="space-y-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    placeholder="Nom (ex: Garantie 5 ans, Accessoires)"
+                    value={newIndLabel}
+                    onChange={(e) => setNewIndLabel(e.target.value)}
+                    className="rounded-xl border border-[#D8E1EC] bg-[#F4F6F9] px-3 py-2 text-xs font-bold text-[#0F2744] outline-none focus:border-[#66B032]"
+                  />
+                  <input
+                    type="number"
+                    min="1"
+                    placeholder="Objectif mensuel"
+                    value={newIndGoal}
+                    onChange={(e) => setNewIndGoal(e.target.value)}
+                    className="rounded-xl border border-[#D8E1EC] bg-[#F4F6F9] px-3 py-2 text-xs font-bold text-[#0F2744] outline-none focus:border-[#66B032]"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={newIndIsCurrency}
+                      onChange={(e) => setNewIndIsCurrency(e.target.checked)}
+                      className="accent-[#66B032]"
+                    />
+                    Montant en €
+                  </label>
+                  {!newIndIsCurrency && (
+                    <input
+                      type="text"
+                      placeholder="Unité (ex: ventes, pts)"
+                      value={newIndUnit}
+                      onChange={(e) => setNewIndUnit(e.target.value)}
+                      className="rounded-xl border border-[#D8E1EC] bg-[#F4F6F9] px-2.5 py-1.5 text-[11px] font-bold text-[#0F2744] outline-none focus:border-[#66B032] w-36"
+                    />
+                  )}
+                  <button
+                    type="submit"
+                    className="ml-auto px-3 py-1.5 rounded-xl bg-[#66B032] hover:bg-[#579928] text-white text-xs font-extrabold flex items-center gap-1 transition-colors"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Créer
+                  </button>
+                </div>
+              </form>
+
+              {sellerCustomIndicators.length > 0 && (
+                <div className="space-y-1.5 pt-2 border-t border-slate-100">
+                  {sellerCustomIndicators.map((ci) => (
+                    <div
+                      key={ci.key}
+                      className="flex items-center justify-between p-2 rounded-xl bg-fuchsia-50/70 border border-fuchsia-100"
+                    >
+                      <span className="text-xs font-bold text-fuchsia-900">
+                        {ci.label}{' '}
+                        <span className="text-[10px] font-semibold text-fuchsia-600">
+                          (obj. {ci.isCurrency ? formatEuro(goals[ci.key]) : `${goals[ci.key]} ${ci.unit}`})
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCustomIndicator(ci.key)}
+                        className="p-1 rounded-lg text-fuchsia-400 hover:text-rose-600 hover:bg-rose-50"
+                        title="Supprimer ce challenge"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Sauvegarde & Restauration JSON */}
+            <div className="bg-white rounded-2xl p-4 shadow-sm border border-[#D8E1EC] space-y-3">
+              <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#0F2744]">
+                Sauvegarde &amp; Restauration (JSON)
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                Exportez l'ensemble des données (11 profils, objectifs, saisies, devis, challenges
+                et plans d'action) dans vos fichiers pour les transférer entre votre téléphone et
+                votre ordinateur.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handleExportJSON}
+                  className="px-3.5 py-2 rounded-xl bg-[#0F2744] text-white text-xs font-bold flex items-center gap-1.5"
+                >
+                  <Save className="w-3.5 h-3.5" /> Exporter JSON
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="px-3.5 py-2 rounded-xl bg-[#EEF7E8] text-[#4B8A22] text-xs font-bold flex items-center gap-1.5"
+                >
+                  <Upload className="w-3.5 h-3.5" /> Importer JSON
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="application/json"
+                  onChange={handleImportJSON}
+                  className="hidden"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Pied de page copyright */}
+        <footer className="text-center pt-2 pb-4 text-[10px] font-semibold text-slate-400">
+          © 2026 Julien Baralle — Tous droits réservés.
+        </footer>
+      </main>
+
+      {/* Navigation inférieure */}
+      <nav className="fixed bottom-0 inset-x-0 bg-white border-t border-[#D8E1EC] px-2 py-2 z-30">
+        <div className="max-w-3xl mx-auto grid grid-cols-4 gap-1">
+          {[
+            { id: 'dashboard', label: 'Tableau', icon: LayoutDashboard },
+            { id: 'quotes', label: 'Devis', icon: ClipboardList },
+            { id: 'history', label: 'Historique', icon: History },
+            { id: 'goals', label: 'Objectifs', icon: Target }
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex flex-col items-center justify-center py-1.5 rounded-xl transition-colors ${
+                  active ? 'text-[#66B032] bg-[#EEF7E8]' : 'text-slate-400 hover:text-[#0F2744]'
+                }`}
+              >
+                <Icon className="w-4 h-4" />
+                <span className="text-[10px] font-bold mt-0.5">{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Modale Nouvelle Saisie */}
+      {isAddModalOpen && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-4">
+          <form
+            onSubmit={handleAddEntry}
+            className="bg-white w-full max-w-md rounded-2xl p-5 space-y-3 shadow-xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-extrabold text-[#0F2744]">
+                Nouvelle saisie ({activeSeller.name})
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsAddModalOpen(false)}
+                className="p-1 text-slate-400 hover:text-[#0F2744]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold text-slate-500">Indicateur</label>
+              <select
+                value={entryType}
+                onChange={(e) => setEntryType(e.target.value)}
+                className="w-full rounded-xl border border-[#D8E1EC] px-3 py-2 text-xs font-bold text-[#0F2744]"
+              >
+                {allIndicators.map((ind) => (
+                  <option key={ind.key} value={ind.key}>
+                    {ind.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold text-slate-500">
+                  Valeur ({indicatorMap[entryType]?.unit || ''})
+                </label>
+                <input
+                  type="number"
+                  step="any"
+                  value={entryValue}
+                  onChange={(e) => setEntryValue(e.target.value)}
+                  placeholder="Ex: 2500"
+                  className="w-full rounded-xl border border-[#D8E1EC] px-3 py-2 text-xs font-bold"
+                  required
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-[11px] font-bold text-slate-500">Date</label>
+                <input
+                  type="date"
+                  value={entryDate}
+                  onChange={(e) => setEntryDate(e.target.value)}
+                  className="w-full rounded-xl border border-[#D8E1EC] px-3 py-2 text-xs font-bold"
+                  required
+                />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold text-slate-500">Libellé (optionnel)</label>
+              <input
+                type="text"
+                value={entryLabel}
+                onChange={(e) => setEntryLabel(e.target.value)}
+                placeholder="Ex: Projet cuisine M. Dupont"
+                className="w-full rounded-xl border border-[#D8E1EC] px-3 py-2 text-xs"
+              />
+            </div>
+            <button
+              type="submit"
+              className="w-full py-2.5 rounded-xl bg-[#66B032] hover:bg-[#579928] text-white text-xs font-extrabold"
+            >
+              Enregistrer
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Modale Nouveau Vendeur */}
+      {isAddSellerOpen && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleAddSeller}
+            className="bg-white w-full max-w-sm rounded-2xl p-5 space-y-3 shadow-xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-extrabold text-[#0F2744]">Nouveau profil vendeur</h3>
+              <button
+                type="button"
+                onClick={() => setIsAddSellerOpen(false)}
+                className="p-1 text-slate-400 hover:text-[#0F2744]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <input
+              type="text"
+              value={newSellerName}
+              onChange={(e) => setNewSellerName(e.target.value)}
+              placeholder="Prénom du conseiller"
+              className="w-full rounded-xl border border-[#D8E1EC] px-3 py-2 text-xs font-bold outline-none focus:border-[#66B032]"
+              required
+            />
+            <select
+              value={newSellerRayon}
+              onChange={(e) => setNewSellerRayon(e.target.value)}
+              className="w-full rounded-xl border border-[#D8E1EC] px-3 py-2 text-xs font-bold text-[#0F2744]"
+            >
+              {RAYONS.map((r) => (
+                <option key={r} value={r}>
+                  Rayon {r}
+                </option>
+              ))}
+            </select>
+            <input
+              type="text"
+              value={newSellerRole}
+              onChange={(e) => setNewSellerRole(e.target.value)}
+              placeholder="Rôle (ex: Conseiller alternant sol)"
+              className="w-full rounded-xl border border-[#D8E1EC] px-3 py-2 text-xs outline-none focus:border-[#66B032]"
+            />
+            <button
+              type="submit"
+              className="w-full py-2.5 rounded-xl bg-[#66B032] text-white text-xs font-extrabold"
+            >
+              Créer le profil
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Modale Confirmation Réinitialisation */}
+      {isResetModalOpen && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div className="bg-white w-full max-w-sm rounded-2xl p-5 space-y-3 shadow-xl">
+            <h3 className="text-sm font-extrabold text-[#0F2744]">Réinitialiser ce mois ?</h3>
+            <p className="text-xs text-slate-500">
+              Toutes les saisies de <strong>{activeSeller.name}</strong> pour{' '}
+              <strong>{formatMonthLabel(currentMonth)}</strong> seront supprimées.
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setIsResetModalOpen(false)}
+                className="flex-1 py-2 rounded-xl bg-slate-100 text-xs font-bold text-[#0F2744]"
+              >
+                Annuler
+              </button>
+              <button
+                type="button"
+                onClick={handleResetMonth}
+                className="flex-1 py-2 rounded-xl bg-rose-600 text-xs font-bold text-white"
+              >
+                Réinitialiser
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
